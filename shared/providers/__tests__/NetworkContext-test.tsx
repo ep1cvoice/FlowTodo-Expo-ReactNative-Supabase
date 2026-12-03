@@ -2,11 +2,15 @@ import type { ReactNode } from 'react';
 import { act, renderHook } from '@testing-library/react-native';
 import NetInfo, { type NetInfoState } from '@react-native-community/netinfo';
 import { isKnownOffline, setKnownOnline } from '@/shared/lib/connectivity';
+import { logger } from '@/shared/lib/logger';
 import { NetworkProvider, useNetwork, useOnReconnect } from '@/shared/providers/NetworkContext';
 
 jest.mock('@react-native-community/netinfo', () => ({
   __esModule: true,
   default: { fetch: jest.fn(), addEventListener: jest.fn() },
+}));
+jest.mock('@/shared/lib/logger', () => ({
+  logger: { warn: jest.fn(), debug: jest.fn(), error: jest.fn() },
 }));
 
 const state = (online: boolean) =>
@@ -56,6 +60,18 @@ it('starts offline when the device has no connection at launch', async () => {
   const { result } = await renderWithProvider(() => useNetwork());
   expect(result.current.isOnline).toBe(false);
   expect(isKnownOffline()).toBe(true);
+});
+
+it('stays online and logs when NetInfo cannot be read at launch', async () => {
+  (NetInfo.fetch as jest.Mock).mockRejectedValue(new Error('NetInfo unavailable'));
+  const { result } = await renderWithProvider(() => useNetwork());
+  expect(result.current.isOnline).toBe(true);
+  expect(isKnownOffline()).toBe(false);
+  expect(logger.warn).toHaveBeenCalledWith(expect.any(String), 'NetInfo unavailable');
+
+  // Changes still come through the listener.
+  await goOffline();
+  expect(result.current.isOnline).toBe(false);
 });
 
 it('calls the reconnect callback once each time the connection returns, never on start', async () => {

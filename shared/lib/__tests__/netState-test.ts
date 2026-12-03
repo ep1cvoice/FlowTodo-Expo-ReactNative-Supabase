@@ -1,9 +1,13 @@
 import NetInfo, { type NetInfoState } from '@react-native-community/netinfo';
+import { logger } from '@/shared/lib/logger';
 import { isOnlineNow, resolveOnline } from '@/shared/lib/netState';
 
 jest.mock('@react-native-community/netinfo', () => ({
   __esModule: true,
   default: { fetch: jest.fn() },
+}));
+jest.mock('@/shared/lib/logger', () => ({
+  logger: { warn: jest.fn(), debug: jest.fn(), error: jest.fn() },
 }));
 
 const fetchState = NetInfo.fetch as jest.Mock;
@@ -42,5 +46,6 @@ describe('isOnlineNow', () => {
 
     fetchState.mockRejectedValue(new Error('NetInfo unavailable'));
     await expect(isOnlineNow()).resolves.toBe(true);
+    expect(logger.warn).toHaveBeenCalledWith(expect.any(String), 'NetInfo unavailable');
   });
 });
