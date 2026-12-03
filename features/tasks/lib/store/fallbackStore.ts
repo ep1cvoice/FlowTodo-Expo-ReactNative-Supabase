@@ -11,6 +11,8 @@ const DATA_METHODS = [
   'updateTask',
   'insertCategory',
   'insertTag',
+  'updateCategory',
+  'updateTag',
   'deleteCategory',
   'deleteTag',
   'setTaskScheduled',

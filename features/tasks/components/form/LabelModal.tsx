@@ -29,7 +29,8 @@ export type LabelModalProps =
     });
 
 interface KindConfig {
-  noun: string;
+  addTitle: string;
+  editTitle: string;
   placeholder: string;
   maxLength: number;
   defaultColor: string;
@@ -40,7 +41,8 @@ interface KindConfig {
 
 const CONFIG: Record<LabelModalProps['kind'], KindConfig> = {
   category: {
-    noun: 'Category',
+    addTitle: strings.label.addCategoryTitle,
+    editTitle: strings.label.editCategoryTitle,
     placeholder: strings.label.categoryPlaceholder,
     maxLength: 15,
     defaultColor: PALETTE_COLORS[0],
@@ -55,7 +57,8 @@ const CONFIG: Record<LabelModalProps['kind'], KindConfig> = {
     },
   },
   tag: {
-    noun: 'Tag',
+    addTitle: strings.label.addTagTitle,
+    editTitle: strings.label.editTagTitle,
     placeholder: strings.label.tagPlaceholder,
     maxLength: 30,
     defaultColor: '#64748b',
@@ -136,7 +139,7 @@ export default function LabelModal(props: LabelModalProps) {
     <SheetFrame
       visible={visible}
       onClose={onClose}
-      title={`${item ? 'Edit' : 'Add'} ${cfg.noun}`}
+      title={item ? cfg.editTitle : cfg.addTitle}
       keyboardAvoiding
       cardStyle={styles.card}
     >

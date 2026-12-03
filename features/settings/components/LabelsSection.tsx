@@ -1,7 +1,7 @@
 import { strings } from '@/shared/lib/strings';
 import { useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
-import { Plus, Trash2 } from 'lucide-react-native';
+import { Pencil, Plus, Trash2 } from 'lucide-react-native';
 import ConfirmModal from '@/shared/ui/ConfirmModal';
 import CategoryIconGlyph from '@/shared/ui/CategoryIconGlyph';
 import { useSettingsStyles } from '@/features/settings/components/settingsStyles';
@@ -17,7 +17,7 @@ import { useTasksActions, useTasksState } from '@/features/tasks/TasksContext';
 import { useToast } from '@/shared/providers/ToastContext';
 import { toastForError } from '@/shared/lib/networkError';
 import { useToastedAction } from '@/shared/lib/useToastedAction';
-import type { CategoryIcon } from '@/types';
+import type { Category, CategoryIcon, Tag } from '@/types';
 
 export default function LabelsSection() {
   const { user, updateProfile } = useAuth();
@@ -25,7 +25,8 @@ export default function LabelsSection() {
   const { showToast } = useToast();
   const runToasted = useToastedAction();
   const { categories, tags } = useTasksState();
-  const { addCategory, addTag, deleteCategory, deleteTag } = useTasksActions();
+  const { addCategory, addTag, updateCategory, updateTag, deleteCategory, deleteTag } =
+    useTasksActions();
   const [filterLimit, setFilterLimit] = useState<string>(
     String(user?.settings?.maxFilterSelections ?? FILTER_LIMIT_DEFAULT)
   );
@@ -33,6 +34,10 @@ export default function LabelsSection() {
   const [filterLimitSaving, setFilterLimitSaving] = useState(false);
   const [showCategoryModal, setShowCategoryModal] = useState(false);
   const [showTagModal, setShowTagModal] = useState(false);
+  // The label being edited (null = adding a new one). Kept after closing so the modal title
+  // does not flip to "Add" while it animates out.
+  const [editingCategory, setEditingCategory] = useState<Category | null>(null);
+  const [editingTag, setEditingTag] = useState<Tag | null>(null);
   const [pendingRemove, setPendingRemove] = useState<
     | { kind: 'category'; id: number; name: string }
     | { kind: 'tag'; id: number; name: string }
@@ -129,7 +134,10 @@ export default function LabelsSection() {
                 styles.addLinkBtn,
                 (hovered || pressed) && styles.addLinkBtnPressed,
               ]}
-              onPress={() => setShowCategoryModal(true)}
+              onPress={() => {
+                setEditingCategory(null);
+                setShowCategoryModal(true);
+              }}
             >
               <Plus size={14} color={colors.primary} />
               <Text style={styles.addLinkText}>{strings.settings.labels.addCategory}</Text>
@@ -152,19 +160,35 @@ export default function LabelsSection() {
                       {cat.name}
                     </Text>
                   </View>
-                  <Pressable
-                    onPress={() =>
-                      setPendingRemove({ kind: 'category', id: cat.id, name: cat.name })
-                    }
-                    hitSlop={8}
-                    style={({ pressed, hovered }) => [
-                      styles.manageDeleteBtn,
-                      (hovered || pressed) && styles.manageDeleteBtnPressed,
-                    ]}
-                    accessibilityLabel={`Remove category ${cat.name}`}
-                  >
-                    <Trash2 size={16} color={colors.red} />
-                  </Pressable>
+                  <View style={styles.manageActions}>
+                    <Pressable
+                      onPress={() => {
+                        setEditingCategory(cat);
+                        setShowCategoryModal(true);
+                      }}
+                      hitSlop={8}
+                      style={({ pressed, hovered }) => [
+                        styles.manageEditBtn,
+                        (hovered || pressed) && styles.manageEditBtnPressed,
+                      ]}
+                      accessibilityLabel={strings.settings.labels.editCategory(cat.name)}
+                    >
+                      <Pencil size={16} color={colors.textSecondary} />
+                    </Pressable>
+                    <Pressable
+                      onPress={() =>
+                        setPendingRemove({ kind: 'category', id: cat.id, name: cat.name })
+                      }
+                      hitSlop={8}
+                      style={({ pressed, hovered }) => [
+                        styles.manageDeleteBtn,
+                        (hovered || pressed) && styles.manageDeleteBtnPressed,
+                      ]}
+                      accessibilityLabel={`Remove category ${cat.name}`}
+                    >
+                      <Trash2 size={16} color={colors.red} />
+                    </Pressable>
+                  </View>
                 </View>
               ))}
             </View>
@@ -179,7 +203,10 @@ export default function LabelsSection() {
                 styles.addLinkBtn,
                 (hovered || pressed) && styles.addLinkBtnPressed,
               ]}
-              onPress={() => setShowTagModal(true)}
+              onPress={() => {
+                setEditingTag(null);
+                setShowTagModal(true);
+              }}
             >
               <Plus size={14} color={colors.primary} />
               <Text style={styles.addLinkText}>{strings.settings.labels.addTag}</Text>
@@ -197,17 +224,33 @@ export default function LabelsSection() {
                       #{tag.name}
                     </Text>
                   </View>
-                  <Pressable
-                    onPress={() => setPendingRemove({ kind: 'tag', id: tag.id, name: tag.name })}
-                    hitSlop={8}
-                    style={({ pressed, hovered }) => [
-                      styles.manageDeleteBtn,
-                      (hovered || pressed) && styles.manageDeleteBtnPressed,
-                    ]}
-                    accessibilityLabel={`Remove tag ${tag.name}`}
-                  >
-                    <Trash2 size={16} color={colors.red} />
-                  </Pressable>
+                  <View style={styles.manageActions}>
+                    <Pressable
+                      onPress={() => {
+                        setEditingTag(tag);
+                        setShowTagModal(true);
+                      }}
+                      hitSlop={8}
+                      style={({ pressed, hovered }) => [
+                        styles.manageEditBtn,
+                        (hovered || pressed) && styles.manageEditBtnPressed,
+                      ]}
+                      accessibilityLabel={strings.settings.labels.editTag(tag.name)}
+                    >
+                      <Pencil size={16} color={colors.textSecondary} />
+                    </Pressable>
+                    <Pressable
+                      onPress={() => setPendingRemove({ kind: 'tag', id: tag.id, name: tag.name })}
+                      hitSlop={8}
+                      style={({ pressed, hovered }) => [
+                        styles.manageDeleteBtn,
+                        (hovered || pressed) && styles.manageDeleteBtnPressed,
+                      ]}
+                      accessibilityLabel={`Remove tag ${tag.name}`}
+                    >
+                      <Trash2 size={16} color={colors.red} />
+                    </Pressable>
+                  </View>
                 </View>
               ))}
             </View>
@@ -232,28 +275,39 @@ export default function LabelsSection() {
       />
       <LabelModal
         kind="category"
+        item={editingCategory}
         visible={showCategoryModal}
         onClose={() => setShowCategoryModal(false)}
         onSave={async (name, color, icon) => {
+          const input = { name, color, icon: icon as CategoryIcon };
           const result = await runToasted(
-            () => addCategory({ name, color, icon: icon as CategoryIcon }),
+            () =>
+              editingCategory ? updateCategory(editingCategory.id, input) : addCategory(input),
             strings.settings.labels.saveCategoryFailed
           );
           if (!result.ok) throw new Error('category save failed');
-          showToast(strings.settings.labels.categoryCreated);
+          showToast(
+            editingCategory
+              ? strings.settings.labels.categoryUpdated
+              : strings.settings.labels.categoryCreated
+          );
         }}
       />
       <LabelModal
         kind="tag"
+        item={editingTag}
         visible={showTagModal}
         onClose={() => setShowTagModal(false)}
         onSave={async (name, color) => {
           const result = await runToasted(
-            () => addTag({ name, color }),
+            () =>
+              editingTag ? updateTag(editingTag.id, { name, color }) : addTag({ name, color }),
             strings.settings.labels.saveTagFailed
           );
           if (!result.ok) throw new Error('tag save failed');
-          showToast(strings.settings.labels.tagCreated);
+          showToast(
+            editingTag ? strings.settings.labels.tagUpdated : strings.settings.labels.tagCreated
+          );
         }}
       />
     </>

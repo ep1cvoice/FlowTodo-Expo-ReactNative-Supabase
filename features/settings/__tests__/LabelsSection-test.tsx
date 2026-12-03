@@ -1,5 +1,6 @@
-import { render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 import LabelsSection from '@/features/settings/components/LabelsSection';
+import { strings } from '@/shared/lib/strings';
 
 const mockCategories = [
   { id: 1, name: 'Home', color: '#2563eb', icon: 'Home' },
@@ -8,14 +9,20 @@ const mockCategories = [
 ];
 const mockTags = [{ id: 7, name: 'urgent', color: '#dc2626' }];
 
+const mockActions = {
+  addCategory: jest.fn(async () => ({})),
+  addTag: jest.fn(async () => ({})),
+  updateCategory: jest.fn(async () => ({})),
+  updateTag: jest.fn(async () => ({})),
+  deleteCategory: jest.fn(),
+  deleteTag: jest.fn(),
+};
+const mockShowToast = jest.fn();
+const mockLabelModal = jest.fn();
+
 jest.mock('@/features/tasks/TasksContext', () => ({
   useTasksState: () => ({ categories: mockCategories, tags: mockTags }),
-  useTasksActions: () => ({
-    addCategory: jest.fn(),
-    addTag: jest.fn(),
-    deleteCategory: jest.fn(),
-    deleteTag: jest.fn(),
-  }),
+  useTasksActions: () => mockActions,
 }));
 
 jest.mock('@/core/auth/AuthContext', () => ({
@@ -23,10 +30,15 @@ jest.mock('@/core/auth/AuthContext', () => ({
 }));
 
 jest.mock('@/shared/providers/ToastContext', () => ({
-  useToast: () => ({ showToast: jest.fn(), hideToast: jest.fn(), toast: null }),
+  useToast: () => ({ showToast: mockShowToast, hideToast: jest.fn(), toast: null }),
 }));
 
-jest.mock('@/shared/lib/useToastedAction', () => ({ useToastedAction: () => jest.fn() }));
+jest.mock('@/shared/lib/useToastedAction', () => ({
+  useToastedAction: () => async (action: () => Promise<unknown>) => ({
+    ok: true,
+    value: await action(),
+  }),
+}));
 
 jest.mock('@/shared/providers/ThemeContext', () => {
   const { lightColors } = jest.requireActual<typeof import('@/shared/constants/theme')>(
@@ -35,10 +47,13 @@ jest.mock('@/shared/providers/ThemeContext', () => {
   return { useTheme: () => ({ colors: lightColors, isDark: false }) };
 });
 
-// Child modals are not under test here.
+// Child modals are not under test here; LabelModal only records the props it gets.
 jest.mock('@/features/tasks/components/form/LabelModal', () => ({
   __esModule: true,
-  default: () => null,
+  default: (props: unknown) => {
+    mockLabelModal(props);
+    return null;
+  },
 }));
 jest.mock('@/shared/ui/ConfirmModal', () => ({ __esModule: true, default: () => null }));
 
@@ -54,6 +69,20 @@ jest.mock('lucide-react-native', () => {
         },
     }
   );
+});
+
+type ModalProps = {
+  kind: 'category' | 'tag';
+  visible: boolean;
+  item: unknown;
+  onSave: (...args: string[]) => Promise<void>;
+};
+
+const lastModalProps = (kind: ModalProps['kind']): ModalProps =>
+  mockLabelModal.mock.calls.map(([props]) => props as ModalProps).findLast((p) => p.kind === kind)!;
+
+beforeEach(() => {
+  jest.clearAllMocks();
 });
 
 describe('LabelsSection', () => {
@@ -88,5 +117,54 @@ describe('LabelsSection', () => {
 
     const tagRowStart = screen.getByText('#urgent').parent;
     expect(tagRowStart?.children[0]).toHaveStyle({ backgroundColor: '#dc2626' });
+  });
+
+  it('opens the category modal with the category and saves the changes', async () => {
+    await render(<LabelsSection />);
+
+    await fireEvent.press(screen.getByLabelText(strings.settings.labels.editCategory('Home')));
+    const props = lastModalProps('category');
+    expect(props.visible).toBe(true);
+    expect(props.item).toBe(mockCategories[0]);
+
+    await props.onSave('House', '#000000', 'Home');
+    expect(mockActions.updateCategory).toHaveBeenCalledWith(1, {
+      name: 'House',
+      color: '#000000',
+      icon: 'Home',
+    });
+    expect(mockActions.addCategory).not.toHaveBeenCalled();
+    expect(mockShowToast).toHaveBeenCalledWith(strings.settings.labels.categoryUpdated);
+  });
+
+  it('opens the tag modal with the tag and saves the changes', async () => {
+    await render(<LabelsSection />);
+
+    await fireEvent.press(screen.getByLabelText(strings.settings.labels.editTag('urgent')));
+    const props = lastModalProps('tag');
+    expect(props.visible).toBe(true);
+    expect(props.item).toBe(mockTags[0]);
+
+    await props.onSave('later', '#000000');
+    expect(mockActions.updateTag).toHaveBeenCalledWith(7, { name: 'later', color: '#000000' });
+    expect(mockActions.addTag).not.toHaveBeenCalled();
+    expect(mockShowToast).toHaveBeenCalledWith(strings.settings.labels.tagUpdated);
+  });
+
+  it('opens an empty modal for "Add category" after an edit', async () => {
+    await render(<LabelsSection />);
+
+    await fireEvent.press(screen.getByLabelText(strings.settings.labels.editCategory('Home')));
+    await fireEvent.press(screen.getByText(strings.settings.labels.addCategory));
+    const props = lastModalProps('category');
+    expect(props.item).toBeNull();
+
+    await props.onSave('New', '#000000', 'Star');
+    expect(mockActions.addCategory).toHaveBeenCalledWith({
+      name: 'New',
+      color: '#000000',
+      icon: 'Star',
+    });
+    expect(mockActions.updateCategory).not.toHaveBeenCalled();
   });
 });

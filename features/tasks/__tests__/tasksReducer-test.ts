@@ -83,6 +83,26 @@ describe('tasksReducer', () => {
     expect(noTag.activeTasks[0].tags!.map((t) => t.id)).toEqual([2]);
   });
 
+  it('categoryUpdated / tagUpdated replace the label in the list and in tasks', () => {
+    const start = withData({
+      categories: [cat(1), cat(2)],
+      tags: [tag(1), tag(2)],
+      activeTasks: [task(1, 0, { categoryId: 1, category: cat(1), tags: [tag(1), tag(2)] })],
+      completedTasks: [task(2, 0, { categoryId: 2, category: cat(2), tags: [tag(2)] })],
+    });
+    const renamedCat = { ...cat(1), name: 'Home', icon: 'Home' };
+    const a = tasksReducer(start, { type: 'categoryUpdated', category: renamedCat });
+    expect(a.categories).toEqual([renamedCat, cat(2)]);
+    expect(a.activeTasks[0].category).toEqual(renamedCat);
+    expect(a.completedTasks[0]).toBe(start.completedTasks[0]);
+
+    const renamedTag = { ...tag(2), name: 'later', color: '#fff' };
+    const b = tasksReducer(start, { type: 'tagUpdated', tag: renamedTag });
+    expect(b.tags).toEqual([tag(1), renamedTag]);
+    expect(b.activeTasks[0].tags).toEqual([tag(1), renamedTag]);
+    expect(b.completedTasks[0].tags).toEqual([renamedTag]);
+  });
+
   it('categoryInserted / tagInserted restore at the index and are idempotent', () => {
     const start = withData({ categories: [cat(2)], tags: [tag(2)] });
     const a = tasksReducer(start, { type: 'categoryInserted', category: cat(1), index: 0 });

@@ -48,6 +48,10 @@ export type TasksAction =
   | { type: 'tasksPatched'; patches: Record<number, Partial<Task>> }
   | { type: 'categoryAdded'; category: Category }
   | { type: 'tagAdded'; tag: Tag }
+  /** Replaces the category in the list and in every task that uses it. */
+  | { type: 'categoryUpdated'; category: Category }
+  /** Replaces the tag in the list and in every task that has it. */
+  | { type: 'tagUpdated'; tag: Tag }
   /** Removes the category and clears it from every task that used it. */
   | { type: 'categoryRemoved'; id: number }
   /** Inverse of categoryRemoved for the list itself (tasks are restored via tasksPatched). */
@@ -119,6 +123,31 @@ export function tasksReducer(state: TasksData, action: TasksAction): TasksData {
 
     case 'tagAdded':
       return { ...state, tags: [...state.tags, action.tag] };
+
+    case 'categoryUpdated': {
+      const { category } = action;
+      const replace = (t: Task): Task => (t.categoryId === category.id ? { ...t, category } : t);
+      return {
+        ...state,
+        categories: state.categories.map((c) => (c.id === category.id ? category : c)),
+        activeTasks: state.activeTasks.map(replace),
+        completedTasks: state.completedTasks.map(replace),
+      };
+    }
+
+    case 'tagUpdated': {
+      const { tag } = action;
+      const replace = (t: Task): Task =>
+        (t.tags ?? []).some((x) => x.id === tag.id)
+          ? { ...t, tags: (t.tags ?? []).map((x) => (x.id === tag.id ? tag : x)) }
+          : t;
+      return {
+        ...state,
+        tags: state.tags.map((t) => (t.id === tag.id ? tag : t)),
+        activeTasks: state.activeTasks.map(replace),
+        completedTasks: state.completedTasks.map(replace),
+      };
+    }
 
     case 'categoryRemoved': {
       const clear = (t: Task): Task =>

@@ -94,6 +94,13 @@ export interface TaskStore {
   updateTask(options: UpdateTaskOptions): Promise<void>;
   insertCategory(userId: string, dek: Uint8Array, input: AddCategoryInput): Promise<Category>;
   insertTag(userId: string, dek: Uint8Array, input: AddTagInput): Promise<Tag>;
+  updateCategory(
+    userId: string,
+    dek: Uint8Array,
+    id: number,
+    input: AddCategoryInput
+  ): Promise<Category>;
+  updateTag(userId: string, dek: Uint8Array, id: number, input: AddTagInput): Promise<Tag>;
   deleteCategory(userId: string, id: number): Promise<void>;
   deleteTag(userId: string, id: number): Promise<void>;
   setTaskScheduled(userId: string, id: number, scheduled: string | null): Promise<void>;

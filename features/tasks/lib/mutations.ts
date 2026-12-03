@@ -105,6 +105,49 @@ export async function insertEncryptedTag(
   return mapTag(data, dek);
 }
 
+export async function updateEncryptedCategory(
+  userId: string,
+  dek: Uint8Array,
+  id: number,
+  input: AddCategoryInput
+): Promise<Category> {
+  const { data, error } = await supabase
+    .from('categories')
+    .update({
+      color: input.color,
+      icon: String(input.icon),
+      ...(await encryptedColumns(dek, 'name', input.name, { hash: true })),
+    })
+    .eq('id', id)
+    .eq('user_id', userId)
+    .select('*')
+    .single();
+
+  if (error) throw error;
+  return mapCategory(data, dek);
+}
+
+export async function updateEncryptedTag(
+  userId: string,
+  dek: Uint8Array,
+  id: number,
+  input: AddTagInput
+): Promise<Tag> {
+  const { data, error } = await supabase
+    .from('tags')
+    .update({
+      color: input.color,
+      ...(await encryptedColumns(dek, 'name', input.name, { hash: true })),
+    })
+    .eq('id', id)
+    .eq('user_id', userId)
+    .select('*')
+    .single();
+
+  if (error) throw error;
+  return mapTag(data, dek);
+}
+
 export async function deleteCategoryForUser(userId: string, id: number) {
   const { error } = await supabase.from('categories').delete().eq('id', id).eq('user_id', userId);
   if (error) throw error;

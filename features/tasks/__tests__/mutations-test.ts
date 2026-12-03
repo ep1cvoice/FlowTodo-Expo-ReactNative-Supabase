@@ -7,6 +7,8 @@ import {
   insertEncryptedTag,
   insertEncryptedTask,
   setTaskCompletedAtRow,
+  updateEncryptedCategory,
+  updateEncryptedTag,
   updateEncryptedTask,
   updateTaskSortOrders,
 } from '@/features/tasks/lib/mutations';
@@ -161,6 +163,60 @@ describe('insertEncryptedTag', () => {
       name_hash: 'hash',
     });
     expect(result).toMatchObject({ mapped: 'tag' });
+  });
+});
+
+describe('updateEncryptedCategory / updateEncryptedTag', () => {
+  it('re-encrypts the name and updates only the own row', async () => {
+    const builder = createBuilder({ data: { id: 4 } });
+    from.mockReturnValueOnce(builder);
+
+    const result = await updateEncryptedCategory('u1', dek, 4, {
+      name: ' Home ',
+      color: '#123',
+      icon: 'Home',
+    });
+
+    expect(from).toHaveBeenCalledWith('categories');
+    expect(encryptField).toHaveBeenCalledWith(dek, 'Home');
+    expect(callsOf(builder, 'update')[0][0]).toEqual({
+      color: '#123',
+      icon: 'Home',
+      name_enc: 'ct',
+      name_iv: 'iv',
+      name_hash: 'hash',
+    });
+    expect(callsOf(builder, 'eq')).toEqual([
+      ['id', 4],
+      ['user_id', 'u1'],
+    ]);
+    expect(result).toMatchObject({ mapped: 'category' });
+  });
+
+  it('updates a tag without an icon', async () => {
+    const builder = createBuilder({ data: { id: 7 } });
+    from.mockReturnValueOnce(builder);
+
+    await updateEncryptedTag('u1', dek, 7, { name: 'later', color: '#fff' });
+
+    expect(from).toHaveBeenCalledWith('tags');
+    expect(callsOf(builder, 'update')[0][0]).toEqual({
+      color: '#fff',
+      name_enc: 'ct',
+      name_iv: 'iv',
+      name_hash: 'hash',
+    });
+    expect(callsOf(builder, 'eq')).toEqual([
+      ['id', 7],
+      ['user_id', 'u1'],
+    ]);
+  });
+
+  it('throws the Supabase error (e.g. a duplicate name)', async () => {
+    from.mockReturnValueOnce(createBuilder({ data: null, error: { code: '23505' } as any }));
+    await expect(
+      updateEncryptedTag('u1', dek, 7, { name: 'dup', color: '#fff' })
+    ).rejects.toMatchObject({ code: '23505' });
   });
 });
 
