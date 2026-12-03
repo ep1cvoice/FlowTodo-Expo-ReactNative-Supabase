@@ -171,6 +171,32 @@ describe('pomodoro sync', () => {
     expect(await rows()).toEqual([]);
   });
 
+  describe('no connection', () => {
+    // What supabase-js resolves with when fetch fails (it does not throw).
+    const NETWORK_ERROR = { message: 'TypeError: Network request failed', code: '' };
+
+    it('keeps a session pending and does not retry it in a loop', async () => {
+      await store.insertPomodoro({ ...start, startedAt: T0 });
+      const builders = mockUpsert([NETWORK_ERROR, NETWORK_ERROR, NETWORK_ERROR]);
+
+      await expect(pushPomodoros(db, 'u1')).rejects.toBe(NETWORK_ERROR);
+
+      expect(builders).toHaveLength(1);
+      expect((await rows())[0].sync_state).toBe('dirty');
+    });
+
+    it('keeps a deleted session as a tombstone when the remote delete fails', async () => {
+      const { id } = await store.insertPomodoro({ ...start, startedAt: T0 });
+      await store.endPomodoroRow({ userId: 'u1', dek, id, elapsed: 1, endedAt: T0, taskName: 'x' });
+      await store.deletePomodoroRecord('u1', id);
+      mockUpsert([NETWORK_ERROR]);
+
+      await expect(pushPomodoroDeletes(db, 'u1')).rejects.toBe(NETWORK_ERROR);
+
+      expect(await rows()).toMatchObject([{ id, sync_state: 'deleted' }]);
+    });
+  });
+
   it('mirrors remote rows but keeps pending local changes', async () => {
     const { id } = await store.insertPomodoro({ ...start, startedAt: T0 });
     await mockMemory.execAsync(

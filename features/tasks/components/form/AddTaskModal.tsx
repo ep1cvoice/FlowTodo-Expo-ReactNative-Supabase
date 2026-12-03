@@ -166,6 +166,7 @@ export default function AddTaskModal({
           <TaskLabelMenu
             visible={menu === 'tags'}
             title={strings.tasks.tagsMenuTitle}
+            kind="tag"
             items={allTags.map((tag) => ({ id: tag.id, name: `#${tag.name}`, color: tag.color }))}
             selectedIds={tagIds}
             emptyText={strings.form.noTagsYetCreate}
@@ -192,9 +193,15 @@ export default function AddTaskModal({
           <TaskLabelMenu
             visible={menu === 'category'}
             title={strings.tasks.categoryMenuTitle}
+            kind="category"
             items={[
               { id: null, name: strings.form.noCategory, color: colors.textMuted },
-              ...categories.map((cat) => ({ id: cat.id, name: cat.name, color: cat.color })),
+              ...categories.map((cat) => ({
+                id: cat.id,
+                name: cat.name,
+                color: cat.color,
+                icon: cat.icon,
+              })),
             ]}
             selectedIds={[categoryId]}
             emptyText=""

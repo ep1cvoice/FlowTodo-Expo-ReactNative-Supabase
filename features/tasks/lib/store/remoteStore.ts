@@ -13,6 +13,8 @@ import {
   insertEncryptedTask,
   setTaskCompletedAtRow,
   setTaskScheduledRow,
+  updateEncryptedCategory,
+  updateEncryptedTag,
   updateEncryptedTask,
   updateTaskSortOrders,
 } from '@/features/tasks/lib/mutations';
@@ -30,6 +32,8 @@ export const remoteTaskStore: TaskStore = {
   updateTask: updateEncryptedTask,
   insertCategory: insertEncryptedCategory,
   insertTag: insertEncryptedTag,
+  updateCategory: updateEncryptedCategory,
+  updateTag: updateEncryptedTag,
   deleteCategory: deleteCategoryForUser,
   deleteTag: deleteTagForUser,
   setTaskScheduled: setTaskScheduledRow,

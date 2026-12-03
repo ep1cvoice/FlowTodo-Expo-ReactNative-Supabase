@@ -9,6 +9,8 @@ import {
 } from 'react';
 import NetInfo from '@react-native-community/netinfo';
 import { setKnownOnline } from '@/shared/lib/connectivity';
+import { errorMessage } from '@/shared/lib/errorMessage';
+import { logger } from '@/shared/lib/logger';
 import { resolveOnline } from '@/shared/lib/netState';
 
 interface NetworkContextValue {
@@ -23,10 +25,13 @@ export function NetworkProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     let mounted = true;
 
-    void NetInfo.fetch().then((state) => {
-      setKnownOnline(resolveOnline(state));
-      if (mounted) setIsOnline(resolveOnline(state));
-    });
+    void NetInfo.fetch()
+      .then((state) => {
+        setKnownOnline(resolveOnline(state));
+        if (mounted) setIsOnline(resolveOnline(state));
+      })
+      // Unknown connectivity stays "online" (the default); the listener still reports changes.
+      .catch((err) => logger.warn('Could not read connectivity:', errorMessage(err)));
 
     const unsubscribe = NetInfo.addEventListener((state) => {
       setKnownOnline(resolveOnline(state));

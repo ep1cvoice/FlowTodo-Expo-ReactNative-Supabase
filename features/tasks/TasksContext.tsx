@@ -59,6 +59,8 @@ interface TasksActions {
   setTaskScheduled: (id: number, scheduled: string | null) => Promise<void>;
   addCategory: (input: AddCategoryInput) => Promise<Category>;
   addTag: (input: AddTagInput) => Promise<Tag>;
+  updateCategory: (id: number, input: AddCategoryInput) => Promise<Category>;
+  updateTag: (id: number, input: AddTagInput) => Promise<Tag>;
   deleteCategory: (id: number) => Promise<void>;
   deleteTag: (id: number) => Promise<void>;
   toggleTask: (id: number) => Promise<void>;
@@ -304,6 +306,8 @@ export function TasksProvider({ children }: { children: React.ReactNode }) {
     setTaskScheduled,
     addCategory,
     addTag,
+    updateCategory,
+    updateTag,
     deleteCategory,
     deleteTag,
     toggleTask,
@@ -354,6 +358,8 @@ export function TasksProvider({ children }: { children: React.ReactNode }) {
       setTaskScheduled,
       addCategory,
       addTag,
+      updateCategory,
+      updateTag,
       deleteCategory,
       deleteTag,
       toggleTask,
@@ -371,6 +377,8 @@ export function TasksProvider({ children }: { children: React.ReactNode }) {
       setTaskScheduled,
       addCategory,
       addTag,
+      updateCategory,
+      updateTag,
       deleteCategory,
       deleteTag,
       toggleTask,

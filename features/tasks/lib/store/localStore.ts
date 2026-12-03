@@ -207,9 +207,14 @@ async function runSync(userId: string): Promise<void> {
       await work.catch(() => {});
     }
     setStatus({ error: errorMessage(err) });
+    // supabase-js reports an aborted request as a plain error, not as SyncAbortedError, so
+    // an aborted signal (other than our own timeout) also means stopSync stopped the round.
+    const stopped =
+      err instanceof SyncAbortedError ||
+      (controller.signal.aborted && !(err instanceof TimeoutError));
     // No session (signed out / offline sign-in) or stopped on purpose: nothing to retry; the
     // next sign-in or request starts a new round.
-    if (!(err instanceof SyncSessionError) && !(err instanceof SyncAbortedError)) {
+    if (!(err instanceof SyncSessionError) && !stopped) {
       scheduleRetry(userId);
     }
     throw err;
@@ -471,6 +476,63 @@ export const localTaskStore: TaskStore = {
         input.color,
         now()
       );
+      return db.getFirstAsync<TagRow>(`SELECT * FROM tags WHERE id = ?`, id);
+    });
+    requestSync(userId);
+    return mapTag({ ...row!, user_id: userId }, dek);
+  },
+
+  async updateCategory(userId, dek, id, input) {
+    const db = await openUserDb(userId);
+    const enc = await encryptedColumns(dek, 'name', input.name, { hash: true });
+    const row = await withDbLock(db, async () => {
+      const existing = await db.getFirstAsync<CategoryRow>(
+        `SELECT * FROM categories WHERE name_hash = ? AND id != ? AND ${LIVE}`,
+        enc.name_hash,
+        id
+      );
+      if (existing) throw new Error('A category with this name already exists');
+      const result = await db.runAsync(
+        `UPDATE categories
+         SET name_enc = ?, name_iv = ?, name_hash = ?, color = ?, icon = ?,
+             sync_state = 'dirty', rev = rev + 1
+         WHERE id = ? AND ${LIVE}`,
+        enc.name_enc,
+        enc.name_iv,
+        enc.name_hash,
+        input.color,
+        String(input.icon),
+        id
+      );
+      if (result.changes === 0) throw new Error('Category not found');
+      return db.getFirstAsync<CategoryRow>(`SELECT * FROM categories WHERE id = ?`, id);
+    });
+    requestSync(userId);
+    return mapCategory({ ...row!, user_id: userId }, dek);
+  },
+
+  async updateTag(userId, dek, id, input) {
+    const db = await openUserDb(userId);
+    const enc = await encryptedColumns(dek, 'name', input.name, { hash: true });
+    const row = await withDbLock(db, async () => {
+      const existing = await db.getFirstAsync<TagRow>(
+        `SELECT * FROM tags WHERE name_hash = ? AND id != ? AND ${LIVE}`,
+        enc.name_hash,
+        id
+      );
+      if (existing) throw new Error('A tag with this name already exists');
+      const result = await db.runAsync(
+        `UPDATE tags
+         SET name_enc = ?, name_iv = ?, name_hash = ?, color = ?,
+             sync_state = 'dirty', rev = rev + 1
+         WHERE id = ? AND ${LIVE}`,
+        enc.name_enc,
+        enc.name_iv,
+        enc.name_hash,
+        input.color,
+        id
+      );
+      if (result.changes === 0) throw new Error('Tag not found');
       return db.getFirstAsync<TagRow>(`SELECT * FROM tags WHERE id = ?`, id);
     });
     requestSync(userId);

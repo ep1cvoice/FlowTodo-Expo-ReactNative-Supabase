@@ -1,4 +1,6 @@
 import NetInfo, { type NetInfoState } from '@react-native-community/netinfo';
+import { errorMessage } from '@/shared/lib/errorMessage';
+import { logger } from '@/shared/lib/logger';
 
 /** Unknown connectivity counts as online, so we never block on a missing signal. */
 export function resolveOnline(state: NetInfoState): boolean {
@@ -16,7 +18,8 @@ export async function isOnlineNow(timeoutMs = 1500): Promise<boolean> {
       new Promise<null>((resolve) => setTimeout(() => resolve(null), timeoutMs)),
     ]);
     return state ? resolveOnline(state) : true;
-  } catch {
+  } catch (err) {
+    logger.warn('Could not read connectivity, assuming online:', errorMessage(err));
     return true;
   }
 }
