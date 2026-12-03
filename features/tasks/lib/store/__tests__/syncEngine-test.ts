@@ -397,6 +397,99 @@ describe('new id for a task', () => {
   });
 });
 
+describe('no connection', () => {
+  // What supabase-js resolves with when fetch fails (it does not throw).
+  const NETWORK_ERROR = {
+    message: 'TypeError: Network request failed',
+    details: '',
+    hint: '',
+    code: '',
+  };
+
+  it('keeps what reached the server and leaves the rest pending when the connection drops mid-push', async () => {
+    const db = createMemoryDb();
+    await insertDirtyTask(db, 10);
+    await insertDirtyTask(db, 11);
+    let taskCalls = 0;
+    from.mockImplementation((table: string) =>
+      createBuilder({ error: table === 'tasks' && taskCalls++ === 1 ? NETWORK_ERROR : null })
+    );
+
+    await expect(pushPending(asDb(db), 'u1')).rejects.toBe(NETWORK_ERROR);
+
+    expect(await db.getAllAsync('SELECT id, sync_state FROM tasks ORDER BY id')).toEqual([
+      { id: 10, sync_state: 'synced' },
+      { id: 11, sync_state: 'dirty' },
+    ]);
+    // The push stops at the first failure; nothing after the tasks is sent.
+    expect(from).not.toHaveBeenCalledWith('pomodoros');
+  });
+
+  it('keeps a deleted row as a tombstone when the remote delete fails', async () => {
+    const db = createMemoryDb();
+    await insertDirtyTask(db, 10, 'deleted');
+    from.mockImplementation(() => createBuilder({ error: NETWORK_ERROR }));
+
+    await expect(pushPending(asDb(db), 'u1')).rejects.toBe(NETWORK_ERROR);
+
+    expect(await db.getAllAsync('SELECT id, sync_state FROM tasks')).toEqual([
+      { id: 10, sync_state: 'deleted' },
+    ]);
+  });
+
+  it('applies nothing when a pull fails part-way (here on the second page)', async () => {
+    const db = createMemoryDb();
+    // Missing remotely, so an applied pull would remove it.
+    await insertDirtyTask(db, 1, 'synced');
+    const fullPage = Array.from({ length: 1000 }, (_, i) => remoteTask(100 + i));
+    let taskCalls = 0;
+    from.mockImplementation((table: string) =>
+      table === 'tasks'
+        ? createBuilder(taskCalls++ === 0 ? { data: fullPage } : { error: NETWORK_ERROR })
+        : createBuilder({ data: [] })
+    );
+
+    await expect(pullAll(asDb(db), 'u1')).rejects.toBe(NETWORK_ERROR);
+
+    expect(await db.getAllAsync('SELECT id FROM tasks')).toEqual([{ id: 1 }]);
+    expect(await hasPulled(asDb(db))).toBe(false);
+  });
+
+  it('loses nothing when both the push and the pull fail', async () => {
+    const db = createMemoryDb();
+    await insertDirtyTask(db, 1, 'synced');
+    await insertDirtyTask(db, 2, 'dirty');
+    await insertDirtyTask(db, 3, 'deleted');
+    from.mockImplementation(() => createBuilder({ error: NETWORK_ERROR }));
+
+    await expect(syncOnce(asDb(db), 'u1')).rejects.toBe(NETWORK_ERROR);
+
+    expect(await db.getAllAsync('SELECT id, sync_state FROM tasks ORDER BY id')).toEqual([
+      { id: 1, sync_state: 'synced' },
+      { id: 2, sync_state: 'dirty' },
+      { id: 3, sync_state: 'deleted' },
+    ]);
+  });
+
+  it('sends nothing when the session cannot be refreshed offline, and does not call it "no session"', async () => {
+    const db = createMemoryDb();
+    await insertDirtyTask(db, 1, 'synced');
+    await insertDirtyTask(db, 2, 'dirty');
+    mockRemote({});
+    const authError = { name: 'AuthRetryableFetchError', message: 'Network request failed', status: 0 };
+    getSession.mockResolvedValue({ data: { session: null }, error: authError });
+
+    // A network error (retried later), not a SyncSessionError (which stops retrying).
+    await expect(syncOnce(asDb(db), 'u1')).rejects.toBe(authError);
+
+    expect(from).not.toHaveBeenCalled();
+    expect(await db.getAllAsync('SELECT id, sync_state FROM tasks ORDER BY id')).toEqual([
+      { id: 1, sync_state: 'synced' },
+      { id: 2, sync_state: 'dirty' },
+    ]);
+  });
+});
+
 describe('pull vs. local writes', () => {
   it('a local edit made during the pull is neither overwritten nor rolled back', async () => {
     const db = createMemoryDb();
