@@ -136,6 +136,25 @@ export function useTaskMutations({ latest, dispatch }: TaskMutationsParams) {
       return tag;
     };
 
+    const updateCategory = async (id: number, input: AddCategoryInput): Promise<Category> => {
+      const userId = requireUserId();
+      const category = await taskStore.updateCategory(
+        userId,
+        requireDek(latest.current.dek),
+        id,
+        input
+      );
+      dispatch({ type: 'categoryUpdated', category });
+      return category;
+    };
+
+    const updateTag = async (id: number, input: AddTagInput): Promise<Tag> => {
+      const userId = requireUserId();
+      const tag = await taskStore.updateTag(userId, requireDek(latest.current.dek), id, input);
+      dispatch({ type: 'tagUpdated', tag });
+      return tag;
+    };
+
     const allTasks = ({ activeTasks, completedTasks }: TasksData) => [
       ...activeTasks,
       ...completedTasks,
@@ -263,6 +282,8 @@ export function useTaskMutations({ latest, dispatch }: TaskMutationsParams) {
       setTaskScheduled,
       addCategory,
       addTag,
+      updateCategory,
+      updateTag,
       deleteCategory,
       deleteTag,
       toggleTask,

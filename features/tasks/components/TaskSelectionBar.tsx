@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Copy, FolderOpen, Trash2, X } from 'lucide-react-native';
+import { CircleDashed, Copy, FolderOpen, Trash2, X } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import ConfirmModal from '@/shared/ui/ConfirmModal';
 import SheetFrame from '@/shared/ui/SheetFrame';
+import CategoryIconGlyph from '@/shared/ui/CategoryIconGlyph';
 import type { AppColors } from '@/shared/constants/theme';
 import { useTheme } from '@/shared/providers/ThemeContext';
 import { webInteractive } from '@/shared/lib/pressableWeb';
@@ -76,23 +77,33 @@ export default function TaskSelectionBar({
         title={strings.tasks.categoryMenuTitle}
         maxWidth={320}>
         <ScrollView contentContainerStyle={styles.menuList}>
-          {[{ id: null, name: strings.form.noCategory, color: colors.textMuted }, ...categories].map(
-            (item) => (
-              <Pressable
-                key={item.id ?? 'none'}
-                style={styles.menuRow}
-                accessibilityRole="button"
-                onPress={() => {
-                  setPickingCategory(false);
-                  void onSetCategory(item.id);
-                }}>
-                <View style={[styles.menuDot, { backgroundColor: item.color }]} />
-                <Text style={styles.menuText} numberOfLines={1}>
-                  {item.name}
-                </Text>
-              </Pressable>
-            )
-          )}
+          {[
+            { id: null, name: strings.form.noCategory, color: colors.textMuted, icon: null },
+            ...categories,
+          ].map((item) => (
+            <Pressable
+              key={item.id ?? 'none'}
+              style={styles.menuRow}
+              accessibilityRole="button"
+              onPress={() => {
+                setPickingCategory(false);
+                void onSetCategory(item.id);
+              }}>
+              {item.id === null ? (
+                <CircleDashed size={18} strokeWidth={2.2} color={item.color} />
+              ) : (
+                <CategoryIconGlyph
+                  icon={item.icon}
+                  size={18}
+                  strokeWidth={2.2}
+                  color={item.color}
+                />
+              )}
+              <Text style={styles.menuText} numberOfLines={1}>
+                {item.name}
+              </Text>
+            </Pressable>
+          ))}
         </ScrollView>
       </SheetFrame>
 
@@ -152,7 +163,6 @@ function createStyles(colors: AppColors) {
       borderRadius: 12,
       ...webInteractive,
     },
-    menuDot: { width: 12, height: 12, borderRadius: 6 },
     menuText: { flex: 1, fontSize: 16, color: colors.textPrimary },
   });
 }

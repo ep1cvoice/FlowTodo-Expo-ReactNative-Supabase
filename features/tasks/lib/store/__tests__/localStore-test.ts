@@ -125,6 +125,55 @@ it('cleans label references locally when a category or tag is deleted', async ()
   expect(task.tags).toEqual([]);
 });
 
+it('updates a category and a tag locally, marks them dirty and shows them on tasks', async () => {
+  const cat = await store.insertCategory('u1', dek, {
+    name: 'Work',
+    color: '#111',
+    icon: 'Briefcase',
+  });
+  const tag = await store.insertTag('u1', dek, { name: 'urgent', color: '#222' });
+  await store.insertTask({
+    ...base,
+    title: 'T',
+    categoryId: cat.id,
+    tagIds: [tag.id],
+    sortOrder: 0,
+  });
+  await mockMemory.execAsync(`UPDATE categories SET sync_state = 'synced'`);
+  await mockMemory.execAsync(`UPDATE tags SET sync_state = 'synced'`);
+
+  const updatedCat = await store.updateCategory('u1', dek, cat.id, {
+    name: 'Home',
+    color: '#333',
+    icon: 'Home',
+  });
+  const updatedTag = await store.updateTag('u1', dek, tag.id, { name: 'later', color: '#444' });
+
+  expect(updatedCat).toMatchObject({ id: cat.id, name: 'Home', color: '#333', icon: 'Home' });
+  expect(updatedTag).toMatchObject({ id: tag.id, name: 'later', color: '#444' });
+  for (const table of ['categories', 'tags']) {
+    expect(
+      await mockMemory.getFirstAsync<{ sync_state: string; rev: number; name_hash: string }>(
+        `SELECT sync_state, rev, name_hash FROM ${table}`
+      )
+    ).toMatchObject({ sync_state: 'dirty', rev: 2 });
+  }
+  const task = (await store.fetchTasksSnapshot('u1', dek)).activeTasks[0];
+  expect(task).toMatchObject({ category: { name: 'Home' }, tags: [{ name: 'later' }] });
+});
+
+it('lets a label keep its own name but rejects the name of another one', async () => {
+  const a = await store.insertTag('u1', dek, { name: 'a', color: '#222' });
+  await store.insertTag('u1', dek, { name: 'b', color: '#222' });
+
+  await expect(
+    store.updateTag('u1', dek, a.id, { name: 'a', color: '#333' })
+  ).resolves.toMatchObject({
+    color: '#333',
+  });
+  await expect(store.updateTag('u1', dek, a.id, { name: 'b', color: '#333' })).rejects.toThrow();
+});
+
 it('rejects a duplicate label name locally', async () => {
   await store.insertTag('u1', dek, { name: 'x', color: '#222' });
   await expect(store.insertTag('u1', dek, { name: 'x', color: '#333' })).rejects.toThrow();

@@ -194,6 +194,19 @@ export function createSettingsStyles(colors: AppColors, isDark: boolean) {
       fontWeight: '500',
       color: colors.textPrimary,
     },
+    manageActions: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 2,
+    },
+    manageEditBtn: {
+      padding: 6,
+      borderRadius: 8,
+      ...webInteractive,
+    },
+    manageEditBtnPressed: {
+      backgroundColor: colors.todoHighlight,
+    },
     manageDeleteBtn: {
       padding: 6,
       borderRadius: 8,
