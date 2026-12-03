@@ -207,9 +207,14 @@ async function runSync(userId: string): Promise<void> {
       await work.catch(() => {});
     }
     setStatus({ error: errorMessage(err) });
+    // supabase-js reports an aborted request as a plain error, not as SyncAbortedError, so
+    // an aborted signal (other than our own timeout) also means stopSync stopped the round.
+    const stopped =
+      err instanceof SyncAbortedError ||
+      (controller.signal.aborted && !(err instanceof TimeoutError));
     // No session (signed out / offline sign-in) or stopped on purpose: nothing to retry; the
     // next sign-in or request starts a new round.
-    if (!(err instanceof SyncSessionError) && !(err instanceof SyncAbortedError)) {
+    if (!(err instanceof SyncSessionError) && !stopped) {
       scheduleRetry(userId);
     }
     throw err;
