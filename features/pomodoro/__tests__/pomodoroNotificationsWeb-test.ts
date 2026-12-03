@@ -3,6 +3,7 @@ import {
   dismissPomodoroEndNotification,
   requestPomodoroNotificationPermission,
   schedulePomodoroEndNotification,
+  sendTestNotification,
 } from '@/features/pomodoro/lib/notifications/index.web';
 import { strings } from '@/shared/lib/strings';
 
@@ -94,4 +95,38 @@ it('asks for permission only when it was never asked', async () => {
   g.Notification.permission = 'default';
   await requestPomodoroNotificationPermission();
   expect(requestPermission).toHaveBeenCalledTimes(1);
+});
+
+it('shows a silent notification when the sound option is off', async () => {
+  await schedulePomodoroEndNotification(Date.now() + 1000, { sound: false });
+  await jest.advanceTimersByTimeAsync(1000);
+  expect(showNotification).toHaveBeenCalledWith(
+    strings.pomodoro.notificationTitle,
+    expect.objectContaining({ silent: true })
+  );
+});
+
+describe('sendTestNotification', () => {
+  it('shows the test notification right away, even on a focused page', async () => {
+    g.document.visibilityState = 'visible';
+    g.document.focused = true;
+    await expect(sendTestNotification()).resolves.toBe('granted');
+    expect(showNotification).toHaveBeenCalledWith(
+      strings.pomodoro.notificationTestTitle,
+      expect.objectContaining({
+        body: strings.pomodoro.notificationTestBody,
+        tag: 'pomodoro-test',
+        silent: false,
+      })
+    );
+  });
+
+  it('shows nothing and does not prompt without permission', async () => {
+    g.Notification.permission = 'default';
+    await expect(sendTestNotification()).resolves.toBe('default');
+    g.Notification.permission = 'denied';
+    await expect(sendTestNotification()).resolves.toBe('denied');
+    expect(showNotification).not.toHaveBeenCalled();
+    expect(requestPermission).not.toHaveBeenCalled();
+  });
 });

@@ -5,3 +5,8 @@
  * - `unsupported`: this browser has no notifications (or the page is not a secure context).
  */
 export type NotificationPermissionState = 'granted' | 'default' | 'denied' | 'unsupported';
+
+export interface PomodoroNotificationOptions {
+  /** Play the alarm sound (default true). */
+  sound?: boolean;
+}

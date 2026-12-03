@@ -1,15 +1,25 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import { Linking } from 'react-native';
 import PomodoroNotificationSettings from '@/features/pomodoro/components/PomodoroNotificationSettings';
 import {
   getPomodoroNotificationPermission,
+  getExactAlarmPermission,
+  requestExactAlarmPermission,
   requestPomodoroNotificationPermission,
 } from '@/features/pomodoro/lib/notifications';
+import {
+  loadNotificationPrefs,
+  resetNotificationPrefsForTests,
+  setNotificationPrefs,
+} from '@/features/pomodoro/lib/notifications/preferences';
 import { strings } from '@/shared/lib/strings';
 
 jest.mock('@/features/pomodoro/lib/notifications', () => ({
   getPomodoroNotificationPermission: jest.fn(),
   requestPomodoroNotificationPermission: jest.fn(),
+  getExactAlarmPermission: jest.fn(),
+  requestExactAlarmPermission: jest.fn(),
 }));
 let mockIsWeb = true;
 jest.mock('@/shared/lib/platform', () => {
@@ -27,10 +37,16 @@ jest.mock('@/shared/providers/ThemeContext', () => {
 
 const getPermission = getPomodoroNotificationPermission as jest.Mock;
 const requestPermission = requestPomodoroNotificationPermission as jest.Mock;
+const getExactAlarm = getExactAlarmPermission as jest.Mock;
+const requestExactAlarm = requestExactAlarmPermission as jest.Mock;
 
-beforeEach(() => {
+beforeEach(async () => {
   jest.clearAllMocks();
   mockIsWeb = true;
+  getExactAlarm.mockResolvedValue('granted');
+  await AsyncStorage.clear();
+  resetNotificationPrefsForTests();
+  await loadNotificationPrefs();
 });
 
 it('asks for permission from the button and shows the result', async () => {
@@ -70,4 +86,24 @@ it('says so when the browser has no notifications', async () => {
   getPermission.mockResolvedValue('unsupported');
   const { findByText } = await render(<PomodoroNotificationSettings />);
   expect(await findByText(strings.pomodoro.notificationsUnsupported)).toBeTruthy();
+});
+
+it('points to Settings when notifications are turned off there', async () => {
+  getPermission.mockResolvedValue('default');
+  setNotificationPrefs({ enabled: false });
+  const { findByText, queryByRole } = await render(<PomodoroNotificationSettings />);
+  expect(await findByText(strings.pomodoro.notificationsTurnedOff)).toBeTruthy();
+  expect(queryByRole('button')).toBeNull();
+});
+
+it('warns that the notification would come late and asks for exact alarms', async () => {
+  mockIsWeb = false;
+  getPermission.mockResolvedValue('granted');
+  getExactAlarm.mockResolvedValue('default');
+  requestExactAlarm.mockResolvedValue('granted');
+  const { findByText } = await render(<PomodoroNotificationSettings />);
+  expect(await findByText(strings.pomodoro.exactAlarmOff)).toBeTruthy();
+  await fireEvent.press(await findByText(strings.pomodoro.exactAlarmAllow));
+  expect(requestExactAlarm).toHaveBeenCalledTimes(1);
+  expect(await findByText(strings.pomodoro.notificationsOn)).toBeTruthy();
 });

@@ -1,5 +1,6 @@
 // Characterization tests for PomodoroContext: start / pause / resume / end and resumeIfPaused.
 import type { ReactNode } from 'react';
+import { AppState } from 'react-native';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import {
   PomodoroProvider,
@@ -8,6 +9,11 @@ import {
 } from '@/features/pomodoro/PomodoroContext';
 import { pomodoroStore } from '@/features/pomodoro/lib/store';
 import * as notifications from '@/features/pomodoro/lib/notifications';
+import {
+  loadNotificationPrefs,
+  resetNotificationPrefsForTests,
+  setNotificationPrefs,
+} from '@/features/pomodoro/lib/notifications/preferences';
 
 const usePomodoro = () => ({ ...usePomodoroState(), ...usePomodoroActions() });
 
@@ -78,6 +84,8 @@ async function renderPomodoro() {
 
 beforeEach(() => {
   jest.resetAllMocks();
+  // The reset also wipes React Native's own AppState mock.
+  jest.spyOn(AppState, 'addEventListener').mockReturnValue({ remove: jest.fn() } as any);
   mockAuth.user = { id: 'u1', settings: { pomodoroTime: 30 } };
   mockAuth.dek = new Uint8Array(32).fill(1);
   fetchPomodoros.mockResolvedValue({ active: null, history: [] });
@@ -118,6 +126,46 @@ it('neither asks nor schedules in count-up mode', async () => {
   await act(() => result.current.startPomo(TASK));
   expect(notifications.requestPomodoroNotificationPermission).not.toHaveBeenCalled();
   expect(notifications.schedulePomodoroEndNotification).not.toHaveBeenCalled();
+});
+
+it('neither asks nor schedules when notifications are turned off in Settings', async () => {
+  resetNotificationPrefsForTests();
+  await loadNotificationPrefs();
+  setNotificationPrefs({ enabled: false });
+  try {
+    insertPomodoro.mockImplementation(async (o: any) => pomo({ duration: o.durationSec }));
+    const { result } = await renderPomodoro();
+    await act(() => result.current.startPomo(TASK));
+    expect(notifications.requestPomodoroNotificationPermission).not.toHaveBeenCalled();
+    expect(notifications.schedulePomodoroEndNotification).not.toHaveBeenCalled();
+  } finally {
+    setNotificationPrefs({ enabled: true });
+  }
+});
+
+it('applies a pause, resume and end tapped earlier, back to back', async () => {
+  const startedAt = Date.now() - 600_000;
+  fetchPomodoros.mockResolvedValue({
+    active: pomo({ startedAt: new Date(startedAt).toISOString() }),
+    history: [],
+  });
+  const { result } = await renderPomodoro();
+  const { pausePomo, resumePomo, endPomo } = result.current;
+
+  await act(async () => {
+    await pausePomo(startedAt + 100_000);
+    await resumePomo(startedAt + 200_000);
+    await endPomo('Write tests', startedAt + 250_000);
+  });
+
+  expect(pausePomodoroRow).toHaveBeenCalledWith(expect.objectContaining({ elapsed: 100_000 }));
+  expect(endPomodoroRow).toHaveBeenCalledWith(
+    expect.objectContaining({
+      elapsed: 150_000,
+      endedAt: new Date(startedAt + 250_000).toISOString(),
+    })
+  );
+  expect(result.current.activePomo).toBeNull();
 });
 
 it('falls back to 25 minutes when the setting is invalid', async () => {

@@ -1,4 +1,4 @@
-import { renderHook } from '@testing-library/react-native';
+import { act, renderHook } from '@testing-library/react-native';
 import {
   planEndNotification,
   usePomodoroEndNotification,
@@ -8,6 +8,11 @@ import {
   dismissPomodoroEndNotification,
   schedulePomodoroEndNotification,
 } from '@/features/pomodoro/lib/notifications';
+import {
+  loadNotificationPrefs,
+  resetNotificationPrefsForTests,
+  setNotificationPrefs,
+} from '@/features/pomodoro/lib/notifications/preferences';
 
 jest.mock('@/features/pomodoro/lib/notifications', () => ({
   schedulePomodoroEndNotification: jest.fn().mockResolvedValue(undefined),
@@ -71,7 +76,11 @@ describe('planEndNotification', () => {
 });
 
 describe('usePomodoroEndNotification', () => {
-  beforeEach(() => jest.clearAllMocks());
+  beforeEach(async () => {
+    jest.clearAllMocks();
+    resetNotificationPrefsForTests();
+    await loadNotificationPrefs();
+  });
 
   it('schedules once for a running session and cancels on pause', async () => {
     const running = pomo({ startedAt: new Date().toISOString() });
@@ -80,9 +89,15 @@ describe('usePomodoroEndNotification', () => {
       { initialProps: { p: running } }
     );
     expect(schedulePomodoroEndNotification).toHaveBeenCalledTimes(1);
+    expect(schedulePomodoroEndNotification).toHaveBeenCalledWith(expect.any(Number), {
+      sound: true,
+    });
 
     await hook.rerender({ p: { ...running } });
     expect(schedulePomodoroEndNotification).toHaveBeenCalledTimes(1);
+    expect(schedulePomodoroEndNotification).toHaveBeenCalledWith(expect.any(Number), {
+      sound: true,
+    });
 
     await hook.rerender({ p: { ...running, pausedAt: new Date().toISOString(), elapsed: 5000 } });
     expect(cancelPomodoroEndNotification).toHaveBeenCalledTimes(1);
@@ -100,5 +115,34 @@ describe('usePomodoroEndNotification', () => {
     expect(cancelPomodoroEndNotification).not.toHaveBeenCalled();
     expect(dismissPomodoroEndNotification).not.toHaveBeenCalled();
     expect(schedulePomodoroEndNotification).not.toHaveBeenCalled();
+  });
+
+  it('does not schedule when turned off in Settings, and follows the sound option', async () => {
+    const running = pomo({ startedAt: new Date().toISOString() });
+    await act(async () => setNotificationPrefs({ enabled: false }));
+    await renderHook(() => usePomodoroEndNotification(running, 'countdown'));
+    expect(schedulePomodoroEndNotification).not.toHaveBeenCalled();
+    expect(cancelPomodoroEndNotification).toHaveBeenCalledTimes(1);
+
+    await act(async () => setNotificationPrefs({ enabled: true, sound: false }));
+    expect(schedulePomodoroEndNotification).toHaveBeenCalledWith(expect.any(Number), {
+      sound: false,
+    });
+  });
+
+  it('waits for the stored options before touching notifications', async () => {
+    resetNotificationPrefsForTests();
+    const AsyncStorage = jest.requireMock('@react-native-async-storage/async-storage');
+    let finishRead: (raw: string) => void = () => {};
+    AsyncStorage.getItem.mockImplementationOnce(
+      () => new Promise<string>((resolve) => (finishRead = resolve))
+    );
+    const running = pomo({ startedAt: new Date().toISOString() });
+    await renderHook(() => usePomodoroEndNotification(running, 'countdown'));
+    // Turned off on this device: the defaults must not schedule before the read finishes.
+    expect(schedulePomodoroEndNotification).not.toHaveBeenCalled();
+    await act(async () => finishRead(JSON.stringify({ enabled: false })));
+    expect(schedulePomodoroEndNotification).not.toHaveBeenCalled();
+    expect(cancelPomodoroEndNotification).toHaveBeenCalledTimes(1);
   });
 });

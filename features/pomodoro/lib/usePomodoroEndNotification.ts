@@ -7,6 +7,7 @@ import {
   dismissPomodoroEndNotification,
   schedulePomodoroEndNotification,
 } from '@/features/pomodoro/lib/notifications';
+import { useNotificationPrefs } from '@/features/pomodoro/lib/notifications/preferences';
 
 export type EndNotificationPlan =
   /** Countdown running: ring at `at` (ms epoch, whole seconds). */
@@ -36,7 +37,8 @@ export function planEndNotification(
 
 /**
  * Keeps one system notification scheduled for the end of the running countdown session, so
- * the user hears about it even while the app is in the background or closed.
+ * the user hears about it even while the app is in the background or closed. Follows the
+ * options from Settings: turned off, nothing is scheduled; the sound option is passed along.
  */
 export function usePomodoroEndNotification(
   pomo: PomoData | null,
@@ -44,18 +46,22 @@ export function usePomodoroEndNotification(
   /** False while the session is loading, so a cold start does not cancel a valid notification. */
   enabled = true
 ): void {
-  const plan = enabled ? planEndNotification(pomo, mode) : null;
+  const { prefs, loaded } = useNotificationPrefs();
+  let plan = enabled && loaded ? planEndNotification(pomo, mode) : null;
+  // Turned off in Settings: drop a pending notification (one already shown stays).
+  if (plan?.kind === 'schedule' && !prefs.enabled) plan = { kind: 'cancel' };
   const kind = plan?.kind ?? null;
   const at = plan?.kind === 'schedule' ? plan.at : null;
+  const sound = prefs.sound;
 
   useEffect(() => {
     if (kind === 'schedule' && at !== null) {
-      void schedulePomodoroEndNotification(at);
+      void schedulePomodoroEndNotification(at, { sound });
     } else if (kind === 'cancel') {
       void cancelPomodoroEndNotification();
     } else if (kind === 'clear') {
       void cancelPomodoroEndNotification();
       void dismissPomodoroEndNotification();
     }
-  }, [kind, at]);
+  }, [kind, at, sound]);
 }

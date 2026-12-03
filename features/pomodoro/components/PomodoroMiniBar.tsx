@@ -5,6 +5,7 @@ import { usePomodoroState, usePomodoroActions } from '@/features/pomodoro/Pomodo
 import { useTasksState } from '@/features/tasks/TasksContext';
 import { displaySeconds } from '@/features/pomodoro/lib/displayTime';
 import { useAuth } from '@/core/auth/AuthContext';
+import { useOngoingTimerActions } from '@/features/pomodoro/lib/useOngoingTimerActions';
 import { formatClock } from '@/features/pomodoro/lib/formatClock';
 import { playPomodoroAlarm, stopPomodoroAlarm } from '@/features/pomodoro/pomodoroAlarm';
 import TomatoIcon from '@/features/pomodoro/components/TomatoIcon';
@@ -33,6 +34,8 @@ export default function PomodoroMiniBar({ onOpen, hidden = false }: Props) {
   const { activePomo } = usePomodoroState();
   const { pausePomo, resumePomo, endPomo, getElapsedSeconds } = usePomodoroActions();
   const { activeTasks } = useTasksState();
+  // Always mounted with the tabs, like the alarm.
+  useOngoingTimerActions();
   // Re-renders once per second while a session exists; the elapsed time itself is computed
   // during render, so the clock is current from the very first frame.
   const [, setTick] = useState(0);

@@ -11,8 +11,11 @@ export interface NotificationPermission {
   state: NotificationPermissionState | null;
   /** True when the last request ended without an answer (the browser hid its prompt). */
   promptSuppressed: boolean;
-  /** Call straight from a press handler: browsers only prompt during a user gesture. */
-  request: () => Promise<void>;
+  /**
+   * Call straight from a press handler: browsers only prompt during a user gesture. Resolves
+   * with the new state.
+   */
+  request: () => Promise<NotificationPermissionState>;
 }
 
 /** Current notification permission, re-read whenever the app (or tab) comes back to front. */
@@ -42,6 +45,7 @@ export function useNotificationPermission(): NotificationPermission {
     const next = await requestPomodoroNotificationPermission();
     setState(next);
     setPromptSuppressed(next === 'default');
+    return next;
   }, []);
 
   return { state, promptSuppressed, request };
