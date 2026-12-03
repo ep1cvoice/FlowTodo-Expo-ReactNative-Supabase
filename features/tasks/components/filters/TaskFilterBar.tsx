@@ -9,6 +9,7 @@ import type { Category, Tag } from '@/types';
 import type { AppColors } from '@/shared/constants/theme';
 import { useTheme } from '@/shared/providers/ThemeContext';
 import { webInteractive } from '@/shared/lib/pressableWeb';
+import CategoryIconGlyph from '@/shared/ui/CategoryIconGlyph';
 
 interface TaskFilterBarProps {
   categories: Category[];
@@ -100,7 +101,12 @@ export default function TaskFilterBar({
                     styles.summaryChip,
                     { borderColor: cat.color, backgroundColor: `${cat.color}18` },
                   ]}>
-                  <View style={[styles.dot, { backgroundColor: cat.color }]} />
+                  <CategoryIconGlyph
+                    icon={cat.icon}
+                    size={13}
+                    strokeWidth={2.2}
+                    color={cat.color}
+                  />
                   <Text style={[styles.summaryChipText, { color: cat.color }]} numberOfLines={1}>
                     {cat.name}
                   </Text>
@@ -213,11 +219,6 @@ function createStyles(colors: AppColors, variant: 'inline' | 'header') {
     summaryChipText: {
       fontSize: isHeader ? 12 : 13,
       fontWeight: '600',
-    },
-    dot: {
-      width: 8,
-      height: 8,
-      borderRadius: 4,
     },
     badge: {
       minWidth: 20,

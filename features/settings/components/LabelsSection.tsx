@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 import { Plus, Trash2 } from 'lucide-react-native';
 import ConfirmModal from '@/shared/ui/ConfirmModal';
+import CategoryIconGlyph from '@/shared/ui/CategoryIconGlyph';
 import { useSettingsStyles } from '@/features/settings/components/settingsStyles';
 import LabelModal from '@/features/tasks/components/form/LabelModal';
 import {
@@ -141,7 +142,12 @@ export default function LabelsSection() {
               {categories.map((cat) => (
                 <View key={cat.id} style={styles.manageRow}>
                   <View style={styles.manageRowStart}>
-                    <View style={[styles.manageDot, { backgroundColor: cat.color }]} />
+                    <CategoryIconGlyph
+                      icon={cat.icon}
+                      size={16}
+                      strokeWidth={2.2}
+                      color={cat.color}
+                    />
                     <Text style={styles.manageName} numberOfLines={1}>
                       {cat.name}
                     </Text>

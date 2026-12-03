@@ -1,18 +1,22 @@
 import { Pressable, ScrollView, Text, View } from 'react-native';
-import { Check, Plus } from 'lucide-react-native';
+import { Check, CircleDashed, Plus } from 'lucide-react-native';
 import { useTheme } from '@/shared/providers/ThemeContext';
 import SheetFrame from '@/shared/ui/SheetFrame';
+import CategoryIconGlyph from '@/shared/ui/CategoryIconGlyph';
 import type { TaskDetailStyles } from '@/features/tasks/components/item/taskDetail/taskDetailStyles';
 
 export interface MenuItem {
   id: number | null;
   name: string;
   color: string;
+  icon?: string;
 }
 
 interface Props {
   visible: boolean;
   title: string;
+  // Tags show a colour dot; categories show their icon ("no category" a dashed circle).
+  kind: 'tag' | 'category';
   items: MenuItem[];
   selectedIds: (number | null)[];
   emptyText: string;
@@ -29,6 +33,7 @@ interface Props {
 export default function TaskLabelMenu({
   visible,
   title,
+  kind,
   items,
   selectedIds,
   emptyText,
@@ -68,7 +73,18 @@ export default function TaskLabelMenu({
                 (hovered || pressed) && styles.menuRowPressed,
               ]}
             >
-              <View style={[styles.menuDot, { backgroundColor: item.color }]} />
+              {kind === 'tag' ? (
+                <View style={[styles.menuDot, { backgroundColor: item.color }]} />
+              ) : item.id === null ? (
+                <CircleDashed size={18} strokeWidth={2.2} color={item.color} />
+              ) : (
+                <CategoryIconGlyph
+                  icon={item.icon}
+                  size={18}
+                  strokeWidth={2.2}
+                  color={item.color}
+                />
+              )}
               <Text style={styles.menuRowText} numberOfLines={1}>
                 {item.name}
               </Text>

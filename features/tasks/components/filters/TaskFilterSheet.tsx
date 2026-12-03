@@ -11,6 +11,7 @@ import type { Category, Tag } from '@/types';
 import type { AppColors } from '@/shared/constants/theme';
 import { useTheme } from '@/shared/providers/ThemeContext';
 import SheetFrame from '@/shared/ui/SheetFrame';
+import CategoryIconGlyph from '@/shared/ui/CategoryIconGlyph';
 import { webInteractive } from '@/shared/lib/pressableWeb';
 
 interface TaskFilterSheetProps {
@@ -104,7 +105,12 @@ export default function TaskFilterSheet({
                         hovered && !selected && !atLimit && styles.chipHovered,
                         pressed && styles.chipPressed,
                       ]}>
-                      <View style={[styles.dot, { backgroundColor: cat.color }]} />
+                      <CategoryIconGlyph
+                        icon={cat.icon}
+                        size={14}
+                        strokeWidth={2.2}
+                        color={cat.color}
+                      />
                       <Text style={[styles.chipText, { color: cat.color }]}>{cat.name}</Text>
                     </Pressable>
                   );
@@ -248,11 +254,6 @@ function createStyles(colors: AppColors) {
     },
     chipTextSelectedNeutral: {
       color: '#fff',
-    },
-    dot: {
-      width: 8,
-      height: 8,
-      borderRadius: 4,
     },
     emptyHint: {
       color: colors.textMuted,
