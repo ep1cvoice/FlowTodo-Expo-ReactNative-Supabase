@@ -4,6 +4,7 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { LogOut } from 'lucide-react-native';
 import DataSection from '@/features/settings/components/DataSection';
+import NotificationsSection from '@/features/settings/components/NotificationsSection';
 import PomodoroLink from '@/features/settings/components/PomodoroLink';
 import PreferencesSection from '@/features/settings/components/PreferencesSection';
 import ProfileSection from '@/features/settings/components/ProfileSection';
@@ -12,7 +13,7 @@ import ScreenBackground from '@/shared/ui/ScreenBackground';
 import { useAuth } from '@/core/auth/AuthContext';
 import { useKeyboardBottomInset } from '@/shared/lib/useKeyboardBottomInset';
 
-type SectionKey = 'profile' | 'preferences' | 'data';
+type SectionKey = 'profile' | 'preferences' | 'notifications' | 'data';
 
 export default function SettingsScreen() {
   const { logout } = useAuth();
@@ -36,7 +37,8 @@ export default function SettingsScreen() {
         style={styles.container}
         contentContainerStyle={[styles.content, { paddingBottom: 32 + keyboardInset }]}
         keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}>
+        showsVerticalScrollIndicator={false}
+      >
         <View style={styles.panel}>
           <ProfileSection
             open={openSection === 'profile'}
@@ -46,6 +48,10 @@ export default function SettingsScreen() {
             open={openSection === 'preferences'}
             onToggle={() => toggleSection('preferences')}
           />
+          <NotificationsSection
+            open={openSection === 'notifications'}
+            onToggle={() => toggleSection('notifications')}
+          />
           <DataSection open={openSection === 'data'} onToggle={() => toggleSection('data')} />
           <PomodoroLink />
 
@@ -54,7 +60,8 @@ export default function SettingsScreen() {
               styles.logout,
               (hovered || pressed) && styles.logoutPressed,
             ]}
-            onPress={handleLogout}>
+            onPress={handleLogout}
+          >
             <View style={styles.logoutStart}>
               <LogOut size={20} color={colors.sidebarLogoutText} strokeWidth={2} />
               <Text style={styles.logoutText}>{strings.auth.logOut}</Text>

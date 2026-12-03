@@ -179,6 +179,21 @@ export const strings = {
       compact: 'Compact view',
       compactHint: 'Reduces element spacing for a denser task view',
     },
+    notifications: {
+      title: 'Notifications',
+      permission: 'Permission',
+      exactAlarm: 'On-time delivery',
+      timer: 'Running timer',
+      timerHint: 'Show the clock with pause and stop buttons in a notification during a session',
+      pomodoroEnd: 'Pomodoro session finished',
+      pomodoroEndHint: 'Notify when a countdown session ends while the app is in the background',
+      sound: 'Sound',
+      soundHint: 'Play the alarm sound with the notification',
+      test: 'Send test notification',
+      testHint: 'Shows a notification right away, even while the app is open.',
+      testSent: 'Test notification sent.',
+      testNotAllowed: 'Notifications are not allowed yet. Enable them first.',
+    },
     labels: {
       title: 'Categories & Tags',
       filterLimit: 'Active filter limit',
@@ -454,5 +469,36 @@ export const strings = {
     statsCompleted: 'Completed',
     statsFocusTime: 'Focus time',
     openFullscreen: 'Open pomodoro timer',
+    // System notification shown when a session ends while the app is in the background.
+    // Task titles are end-to-end encrypted, so they are never put on the lock screen.
+    notificationTitle: 'Pomodoro finished',
+    notificationBody: 'Time for a short rest.',
+    notificationChannel: 'Pomodoro timer',
+    notificationChannelSilent: 'Pomodoro timer (silent)',
+    notificationTestTitle: 'Test notification',
+    notificationTestBody: 'Notifications work. You will be told when a Pomodoro session ends.',
+    notificationsTurnedOff: 'Off. Turn them on in Settings > Notifications.',
+    exactAlarmOff:
+      'Android may deliver the notification several minutes late. Allow alarms for FlowTodo to get it on time.',
+    exactAlarmAllow: 'Allow alarms',
+    timerChannel: 'Running Pomodoro timer',
+    timerPaused: 'Pomodoro paused',
+    timerStop: 'Stop',
+    timerRunningCountdown: 'Pomodoro: time left',
+    timerRunningCountUp: 'Pomodoro: time focused',
+    notifications: 'Notifications',
+    notificationsOn:
+      'On. You will be notified when a session ends while the app is in the background.',
+    notificationsAsk: 'Get notified when a session ends while the app is in the background.',
+    notificationsEnable: 'Enable notifications',
+    notificationsNoPrompt:
+      'The browser did not show the prompt. Click the icon at the left of the address bar and allow notifications.',
+    notificationsBlockedWeb:
+      'Notifications are blocked for this site. Allow them in the site settings (icon at the left of the address bar), then reload the page.',
+    notificationsBlockedNative:
+      'Notifications are turned off for FlowTodo. Turn them on in the system settings.',
+    notificationsOpenSettings: 'Open settings',
+    notificationsUnsupported:
+      'This browser cannot show notifications (they need HTTPS or localhost).',
   },
 };

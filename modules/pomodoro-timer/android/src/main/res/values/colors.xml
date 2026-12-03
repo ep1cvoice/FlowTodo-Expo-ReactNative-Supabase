@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <!-- Readable on both light and dark notification backgrounds. -->
+  <color name="pomodoro_accent">#0d9488</color>
+</resources>

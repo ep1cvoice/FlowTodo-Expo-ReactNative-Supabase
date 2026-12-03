@@ -359,6 +359,16 @@ export function createSettingsStyles(colors: AppColors, isDark: boolean) {
       flex: 1,
       marginRight: 12,
     },
+    actionRow: {
+      flexDirection: 'row',
+      marginTop: 4,
+    },
+    btnContent: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 8,
+    },
     encryptionInfoHeader: {
       flexDirection: 'row',
       alignItems: 'center',

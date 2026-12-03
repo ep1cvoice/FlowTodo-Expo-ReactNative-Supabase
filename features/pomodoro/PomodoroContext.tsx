@@ -11,7 +11,8 @@ import {
   useState,
 } from 'react';
 import type { PomoData, PomoRecord } from '@/types';
-import { computeElapsedMs } from '@/features/pomodoro/lib/elapsed';
+import type { PomodoroMode } from '@/features/pomodoro/lib/displayTime';
+import { computeElapsedMs, countedElapsedMs } from '@/features/pomodoro/lib/elapsed';
 import { useAuth } from '@/core/auth/AuthContext';
 import { useEncryption } from '@/core/auth/EncryptionContext';
 import { taskStore } from '@/features/tasks/lib/store';
@@ -19,6 +20,11 @@ import { newLocalId } from '@/features/tasks/lib/store/localId';
 import { MAX_HISTORY } from '@/features/pomodoro/lib/queries';
 import { pomodoroStore } from '@/features/pomodoro/lib/store';
 import { registerPomodoroLogoutSnapshot } from '@/features/pomodoro/lib/pomodoroLogoutBridge';
+import { usePomodoroEndNotification } from '@/features/pomodoro/lib/usePomodoroEndNotification';
+import { useOngoingTimerNotification } from '@/features/pomodoro/lib/useOngoingTimerNotification';
+import { requestPomodoroNotificationPermission } from '@/features/pomodoro/lib/notifications';
+import { getNotificationPrefs } from '@/features/pomodoro/lib/notifications/preferences';
+import { isOngoingTimerSupported } from '@/features/pomodoro/lib/ongoingTimer';
 import { requireDek } from '@/core/auth/requireDek';
 import { withTimeout } from '@/shared/lib/withTimeout';
 import { logger } from '@/shared/lib/logger';
@@ -36,19 +42,23 @@ interface PomodoroActions {
   refetch: () => Promise<void>;
   /** `task.title` is stored (encrypted) with the session as its name. */
   startPomo: (task: { id: number; title: string }) => Promise<void>;
-  pausePomo: () => Promise<void>;
-  resumePomo: () => Promise<void>;
+  /** `at` (ms epoch) applies a pause made earlier, e.g. on the notification; default now. */
+  pausePomo: (at?: number) => Promise<void>;
+  resumePomo: (at?: number) => Promise<void>;
   /** `taskTitle` names the history record; omit it when the task no longer exists. */
-  endPomo: (taskTitle?: string) => Promise<void>;
+  endPomo: (taskTitle?: string, at?: number) => Promise<void>;
   deleteHistoryRecord: (id: number) => Promise<void>;
   getElapsedSeconds: (pomo?: PomoData | null) => number;
 }
+
+const modeOf = (user: { settings?: { pomodoroMode?: PomodoroMode } } | null | undefined) =>
+  user?.settings?.pomodoroMode ?? 'countdown';
 
 const PomodoroStateContext = createContext<PomodoroState | null>(null);
 const PomodoroActionsContext = createContext<PomodoroActions | null>(null);
 
 export function PomodoroProvider({ children }: { children: React.ReactNode }) {
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const { dek } = useEncryption();
   const [activePomo, setActivePomo] = useState<PomoData | null>(null);
   const [history, setHistory] = useState<PomoRecord[]>([]);
@@ -69,6 +79,11 @@ export function PomodoroProvider({ children }: { children: React.ReactNode }) {
 
   const activeTaskId = activePomo?.taskId ?? null;
   const canStart = activePomo === null;
+  const mode = modeOf(user);
+
+  // Not before the signed-in user is known: a cold start must not cancel a valid notification.
+  usePomodoroEndNotification(activePomo, mode, !authLoading && !loading);
+  useOngoingTimerNotification(activePomo, mode, !authLoading && !loading);
 
   // Actions read the latest values through this ref so they can stay referentially stable.
   const latest = useRef({ user, dek, activePomo });
@@ -167,6 +182,12 @@ export function PomodoroProvider({ children }: { children: React.ReactNode }) {
   }, [userId, dek, refresh]);
 
   const actions = useMemo<PomodoroActions>(() => {
+    // Updates `latest` right away: queued actions may run before React re-renders.
+    const applyActive = (pomo: PomoData | null) => {
+      latest.current = { ...latest.current, activePomo: pomo };
+      setActivePomo(pomo);
+    };
+
     const requireUserId = () => {
       const { user: currentUser } = latest.current;
       if (!currentUser) throw new Error(strings.common.notSignedIn);
@@ -192,6 +213,14 @@ export function PomodoroProvider({ children }: { children: React.ReactNode }) {
       startPomo: async (task) => {
         if (latest.current.activePomo) return;
         const userId = requireUserId();
+        // Before any await: browsers only show the permission prompt during a user gesture.
+        // Not when notifications are turned off in Settings. A count-up session has no end to
+        // announce, so it only asks where its clock can be shown as a notification.
+        const { prefs } = getNotificationPrefs();
+        const countUp = modeOf(latest.current.user) === 'countup';
+        if (prefs.enabled && (!countUp || (prefs.timer && isOngoingTimerSupported))) {
+          void requestPomodoroNotificationPermission();
+        }
         const activeDek = requireDek(latest.current.dek);
 
         const minutes = Number(latest.current.user?.settings?.pomodoroTime);
@@ -251,50 +280,50 @@ export function PomodoroProvider({ children }: { children: React.ReactNode }) {
         }
       },
 
-      pausePomo: async () => {
+      pausePomo: async (at = Date.now()) => {
         await pendingStart.current;
         const current = latest.current.activePomo;
         if (!current || current.pausedAt) return;
         const userId = requireUserId();
-        const elapsed = computeElapsedMs(current);
-        const pausedAt = new Date().toISOString();
+        const elapsed = countedElapsedMs(current, modeOf(latest.current.user), at);
+        const pausedAt = new Date(at).toISOString();
 
-        setActivePomo({ ...current, elapsed, pausedAt });
+        applyActive({ ...current, elapsed, pausedAt });
 
         try {
           await pomodoroStore.pausePomodoroRow({ userId, id: current.id, elapsed, pausedAt });
         } catch (err) {
-          setActivePomo(current);
+          applyActive(current);
           throw err;
         }
       },
 
-      resumePomo: async () => {
+      resumePomo: async (at = Date.now()) => {
         await pendingStart.current;
         const current = latest.current.activePomo;
         if (!current || !current.pausedAt) return;
         const userId = requireUserId();
-        const startedAt = new Date().toISOString();
+        const startedAt = new Date(at).toISOString();
 
-        setActivePomo({ ...current, pausedAt: null, startedAt });
+        applyActive({ ...current, pausedAt: null, startedAt });
 
         try {
           await pomodoroStore.resumePomodoroRow({ userId, id: current.id, startedAt });
         } catch (err) {
-          setActivePomo(current);
+          applyActive(current);
           throw err;
         }
       },
 
-      endPomo: async (taskTitle) => {
+      endPomo: async (taskTitle, at = Date.now()) => {
         await pendingStart.current;
         const current = latest.current.activePomo;
         if (!current) return;
         const userId = requireUserId();
         const activeDek = requireDek(latest.current.dek);
 
-        const elapsed = computeElapsedMs(current);
-        const endedAt = new Date().toISOString();
+        const elapsed = countedElapsedMs(current, modeOf(latest.current.user), at);
+        const endedAt = new Date(at).toISOString();
         const taskName = taskTitle ?? strings.pomodoro.deletedTask;
 
         await pomodoroStore.endPomodoroRow({
@@ -317,7 +346,7 @@ export function PomodoroProvider({ children }: { children: React.ReactNode }) {
         };
 
         setHistory((h) => [record, ...h].slice(0, MAX_HISTORY));
-        setActivePomo(null);
+        applyActive(null);
       },
 
       deleteHistoryRecord: async (id) => {

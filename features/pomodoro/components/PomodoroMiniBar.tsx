@@ -5,9 +5,11 @@ import { usePomodoroState, usePomodoroActions } from '@/features/pomodoro/Pomodo
 import { useTasksState } from '@/features/tasks/TasksContext';
 import { displaySeconds } from '@/features/pomodoro/lib/displayTime';
 import { useAuth } from '@/core/auth/AuthContext';
+import { useOngoingTimerActions } from '@/features/pomodoro/lib/useOngoingTimerActions';
 import { formatClock } from '@/features/pomodoro/lib/formatClock';
 import { playPomodoroAlarm, stopPomodoroAlarm } from '@/features/pomodoro/pomodoroAlarm';
 import TomatoIcon from '@/features/pomodoro/components/TomatoIcon';
+import { useSecondTick } from '@/features/pomodoro/lib/useSecondTick';
 import {
   usePomodoroMiniBarStyles,
   POMO_RED,
@@ -33,9 +35,11 @@ export default function PomodoroMiniBar({ onOpen, hidden = false }: Props) {
   const { activePomo } = usePomodoroState();
   const { pausePomo, resumePomo, endPomo, getElapsedSeconds } = usePomodoroActions();
   const { activeTasks } = useTasksState();
-  // Re-renders once per second while a session exists; the elapsed time itself is computed
+  // Always mounted with the tabs, like the alarm.
+  useOngoingTimerActions();
+  // Re-renders on every second of a running session; the elapsed time itself is computed
   // during render, so the clock is current from the very first frame.
-  const [, setTick] = useState(0);
+  useSecondTick(activePomo);
   // Session whose alarm the user dismissed (hides the modal while `endPomo` is running).
   const [dismissedId, setDismissedId] = useState<number | null>(null);
   // Session the alarm already rang for, so it rings (and pauses) only once.
@@ -47,12 +51,7 @@ export default function PomodoroMiniBar({ onOpen, hidden = false }: Props) {
   const showAlarm = timeUp && dismissedId !== activePomo.id;
 
   useEffect(() => {
-    if (!activePomo) {
-      void stopPomodoroAlarm();
-      return;
-    }
-    const interval = setInterval(() => setTick((t) => t + 1), 1000);
-    return () => clearInterval(interval);
+    if (!activePomo) void stopPomodoroAlarm();
   }, [activePomo]);
 
   useEffect(() => {

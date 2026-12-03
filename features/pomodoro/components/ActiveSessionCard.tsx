@@ -1,5 +1,4 @@
 import { strings } from '@/shared/lib/strings';
-import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Pause, Play, X } from 'lucide-react-native';
 import { usePomodoroActions, usePomodoroState } from '@/features/pomodoro/PomodoroContext';
@@ -8,6 +7,7 @@ import { useTasksState } from '@/features/tasks/TasksContext';
 import { displaySeconds } from '@/features/pomodoro/lib/displayTime';
 import { useAuth } from '@/core/auth/AuthContext';
 import { formatClock } from '@/features/pomodoro/lib/formatClock';
+import { useSecondTick } from '@/features/pomodoro/lib/useSecondTick';
 import { useToastedAction } from '@/shared/lib/useToastedAction';
 
 // The alarm itself is owned by the pinned PomodoroMiniBar; this card only mirrors and
@@ -20,15 +20,7 @@ export default function ActiveSessionCard() {
   const { user } = useAuth();
   const mode = user?.settings?.pomodoroMode ?? 'countdown';
   const runToasted = useToastedAction();
-  const [elapsed, setElapsed] = useState(0);
-
-  useEffect(() => {
-    if (!activePomo) return;
-    const tick = () => setElapsed(getElapsedSeconds(activePomo));
-    tick();
-    const interval = setInterval(tick, 1000);
-    return () => clearInterval(interval);
-  }, [activePomo, getElapsedSeconds]);
+  useSecondTick(activePomo);
 
   if (!activePomo) {
     return (
@@ -41,6 +33,7 @@ export default function ActiveSessionCard() {
 
   const task = activeTasks.find((t) => t.id === activePomo.taskId);
   const paused = !!activePomo.pausedAt;
+  const elapsed = getElapsedSeconds(activePomo);
   const shown = displaySeconds(mode, elapsed, Number(activePomo.duration));
 
   return (
