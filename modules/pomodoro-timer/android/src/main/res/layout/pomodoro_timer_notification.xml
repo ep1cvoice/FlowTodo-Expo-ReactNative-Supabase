@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One row, so the clock and the buttons fit in a collapsed notification (48dp high).
+     Text sizes are in dp: a larger system font would be clipped at that height. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:layout_width="match_parent"
+  android:layout_height="48dp"
+  android:gravity="center_vertical"
+  android:orientation="horizontal">
+
+  <Chronometer
+    android:id="@+id/pomodoro_chronometer"
+    android:layout_width="0dp"
+    android:layout_height="wrap_content"
+    android:layout_weight="1"
+    android:fontFamily="sans-serif-medium"
+    android:fontFeatureSettings="tnum"
+    android:includeFontPadding="false"
+    android:maxLines="1"
+    android:textAppearance="@style/TextAppearance.Compat.Notification.Title"
+    android:textSize="36dp" />
+
+  <TextView
+    android:id="@+id/pomodoro_paused_time"
+    android:layout_width="0dp"
+    android:layout_height="wrap_content"
+    android:layout_weight="1"
+    android:fontFamily="sans-serif-medium"
+    android:fontFeatureSettings="tnum"
+    android:includeFontPadding="false"
+    android:maxLines="1"
+    android:textAppearance="@style/TextAppearance.Compat.Notification.Title"
+    android:textSize="36dp"
+    android:visibility="gone" />
+
+  <ImageButton
+    android:id="@+id/pomodoro_toggle"
+    android:layout_width="56dp"
+    android:layout_height="48dp"
+    android:background="?android:attr/selectableItemBackgroundBorderless"
+    android:scaleType="center"
+    android:src="@drawable/pomodoro_ic_pause" />
+
+  <ImageButton
+    android:id="@+id/pomodoro_stop"
+    android:layout_width="56dp"
+    android:layout_height="48dp"
+    android:background="?android:attr/selectableItemBackgroundBorderless"
+    android:scaleType="center"
+    android:src="@drawable/pomodoro_ic_stop" />
+</LinearLayout>

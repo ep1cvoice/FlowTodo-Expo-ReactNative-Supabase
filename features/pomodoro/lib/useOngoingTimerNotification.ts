@@ -25,7 +25,8 @@ export function planOngoingTimer(
   const base = { sessionId: pomo.id, countDown };
   if (pomo.pausedAt) return { ...base, anchor: 0, pausedMs: value };
   const anchor = countDown ? now + value : now - value;
-  return { ...base, anchor: Math.floor(anchor / 1000) * 1000, pausedMs: null };
+  // Not rounded: the notification must change its seconds at the same moments as the app.
+  return { ...base, anchor, pausedMs: null };
 }
 
 /** Keeps the timer notification in step with the active session (Android). */
