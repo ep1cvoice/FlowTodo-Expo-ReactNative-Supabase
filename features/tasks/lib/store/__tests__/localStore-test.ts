@@ -278,6 +278,27 @@ it('stopSync aborts the running round and cancels scheduled retries', async () =
   expect(signal?.aborted).toBe(true);
 });
 
+it('stopSync during a request leaves no retry behind', async () => {
+  jest.useFakeTimers();
+  (syncOnce as jest.Mock).mockImplementationOnce(
+    (_db: unknown, _u: string, { signal }: { signal: AbortSignal }) =>
+      new Promise((_resolve, reject) =>
+        // supabase-js reports an aborted request as a plain error object, not a SyncAbortedError.
+        signal.addEventListener('abort', () =>
+          reject({ message: 'AbortError: The user aborted a request.', code: '' })
+        )
+      )
+  );
+  (syncOnce as jest.Mock).mockResolvedValue(null);
+
+  store.requestSync('u1');
+  await jest.advanceTimersByTimeAsync(10);
+  await store.stopSync('u1');
+  await jest.advanceTimersByTimeAsync(120_000);
+
+  expect(syncOnce).toHaveBeenCalledTimes(1);
+});
+
 it('does not retry a round that had no session for the account', async () => {
   jest.useFakeTimers();
   (syncOnce as jest.Mock).mockRejectedValueOnce(new SyncSessionError());
